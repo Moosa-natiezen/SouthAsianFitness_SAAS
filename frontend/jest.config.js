@@ -11,6 +11,11 @@ module.exports = createJestConfig({
   setupFilesAfterEnv: ["<rootDir>/jest.setup.js"],
   moduleNameMapper: {
     "^@/(.*)$": "<rootDir>/$1",
+    // react-markdown is ESM-only (Next transforms it at build time). Jest uses
+    // a plain-text stub so the suite does not need to transform that graph.
+    "^react-markdown$": "<rootDir>/test-stubs/react-markdown.tsx",
+    "^remark-gfm$": "<rootDir>/test-stubs/remark-gfm.ts",
+    "^@trigger.dev/react-hooks$": "<rootDir>/test-stubs/trigger-react-hooks.ts",
   },
   modulePathIgnorePatterns: ["<rootDir>/.next/"],
 });

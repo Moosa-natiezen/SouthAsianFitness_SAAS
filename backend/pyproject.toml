@@ -43,6 +43,9 @@ testpaths = ["tests"]
 target-version = "py312"
 line-length = 100
 src = ["app"]
+# Generated Alembic revisions and one-off dataset maintenance scripts are not
+# application code, so their import layout should not gate CI.
+extend-exclude = ["alembic", "scripts"]
 
 [tool.ruff.lint]
 ignore = ["B008"]
