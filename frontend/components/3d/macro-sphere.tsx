@@ -5,6 +5,8 @@ import { Canvas, useFrame } from "@react-three/fiber";
 import { PresentationControls, MeshDistortMaterial, Environment, ContactShadows } from "@react-three/drei";
 import * as THREE from "three";
 
+import { createSeededRandom } from "@/lib/seeded-random";
+
 interface MacroSphereProps {
   proteinProgress: number; // 0-100
   calorieProgress: number; // 0-100
@@ -64,10 +66,11 @@ function Particles({ count = 40 }: { count?: number }) {
 
   const positions = useMemo(() => {
     const pos = new Float32Array(count * 3);
+    const random = createSeededRandom(0x9ac0);
     for (let i = 0; i < count; i++) {
-      const theta = Math.random() * Math.PI * 2;
-      const phi = Math.acos(2 * Math.random() - 1);
-      const r = 2.5 + Math.random() * 1.5;
+      const theta = random() * Math.PI * 2;
+      const phi = Math.acos(2 * random() - 1);
+      const r = 2.5 + random() * 1.5;
       pos[i * 3] = r * Math.sin(phi) * Math.cos(theta);
       pos[i * 3 + 1] = r * Math.sin(phi) * Math.sin(theta);
       pos[i * 3 + 2] = r * Math.cos(phi);

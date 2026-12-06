@@ -10,6 +10,8 @@ import {
 } from "@react-three/drei";
 import * as THREE from "three";
 
+import { createSeededRandom } from "@/lib/seeded-random";
+
 /**
  * Abstract metallic artifact — slowly rotating, morphing sphere
  * that subtly follows mouse position for a premium feel.
@@ -60,14 +62,15 @@ function OrbitalParticles({ count = 50 }: { count?: number }) {
   const data = useMemo(() => {
     const pos = new Float32Array(count * 3);
     const speeds = new Float32Array(count);
+    const random = createSeededRandom(0x5af1);
     for (let i = 0; i < count; i++) {
-      const theta = Math.random() * Math.PI * 2;
-      const phi = Math.acos(2 * Math.random() - 1);
-      const r = 2.8 + Math.random() * 2;
+      const theta = random() * Math.PI * 2;
+      const phi = Math.acos(2 * random() - 1);
+      const r = 2.8 + random() * 2;
       pos[i * 3] = r * Math.sin(phi) * Math.cos(theta);
       pos[i * 3 + 1] = r * Math.sin(phi) * Math.sin(theta);
       pos[i * 3 + 2] = r * Math.cos(phi);
-      speeds[i] = 0.2 + Math.random() * 0.4;
+      speeds[i] = 0.2 + random() * 0.4;
     }
     return { pos, speeds };
   }, [count]);
