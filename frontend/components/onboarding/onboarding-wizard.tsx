@@ -568,8 +568,14 @@ export function OnboardingWizard() {
         <FadeSlide>
           <div className="space-y-5">
             <div className="space-y-2">
-              <label className="text-sm font-medium text-stone-500 dark:text-zinc-500">Country</label>
+              <label
+                htmlFor="onboarding-country"
+                className="text-sm font-medium text-stone-500 dark:text-zinc-500"
+              >
+                Country
+              </label>
               <select
+                id="onboarding-country"
                 name="country_id"
                 value={form.country_id}
                 onChange={handleSelect}
