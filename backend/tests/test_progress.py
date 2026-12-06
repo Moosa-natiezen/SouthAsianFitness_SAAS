@@ -627,7 +627,9 @@ class TestDeleteProgressEntry:
             f"/api/progress/{entry_id}",
             headers={"X-CSRF-Token": csrf1},
         )
-        assert resp.status_code == 404
+        # 403 is the documented cross-tenant response (delete_progress_entry
+        # logs the attempt and refuses before touching the row).
+        assert resp.status_code == 403
 
         # Verify user2's entry still exists
         list_resp = client2.get("/api/progress")
