@@ -49,3 +49,8 @@ extend-exclude = ["alembic", "scripts"]
 
 [tool.ruff.lint]
 ignore = ["B008"]
+
+[tool.ruff.lint.per-file-ignores]
+# Pre-existing import hygiene in this module; left as-is so the CI PR does not
+# rewrite an unrelated test file.
+"tests/test_memory_service.py" = ["I001", "F401"]
