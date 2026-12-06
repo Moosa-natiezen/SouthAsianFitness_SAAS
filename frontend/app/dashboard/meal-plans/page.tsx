@@ -391,7 +391,7 @@ export default function MealPlansPage() {
       {showPaywall && (
         <div className="rounded-2xl border border-stone-300 bg-stone-50 dark:bg-zinc-800 p-8 text-center shadow-sm">
           <p className="text-lg font-semibold text-stone-900 dark:text-zinc-100">
-            You've reached your limit
+            You&apos;ve reached your limit
           </p>
           <p className="mt-2 text-stone-900 dark:text-zinc-100">
             Free users can generate up to 3 meal plans per month.
