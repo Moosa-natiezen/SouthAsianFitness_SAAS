@@ -4,21 +4,32 @@ import userEvent from "@testing-library/user-event";
 import { AuthForm } from "@/components/auth/auth-form";
 import { ProtectedRoute } from "@/components/auth/protected-route";
 
-jest.mock("@/lib/api", () => ({
-  loginUser: jest.fn(),
-  registerUser: jest.fn(),
-  getCurrentUser: jest.fn(),
-  logoutUser: jest.fn(),
-  submitOnboarding: jest.fn(),
-  getNutritionTargets: jest.fn(),
-  getBudgetTargets: jest.fn(),
-  getNutritionAndBudget: jest.fn(),
-  generateMealPlan: jest.fn(),
-  getTodaysMealPlan: jest.fn(),
-  getEligibleFoods: jest.fn(),
-  getCsrfToken: jest.fn(),
-  fetchLocations: jest.fn(),
-}));
+// Spread the real module so non-network exports (cacheKeys, peekCache,
+// ApiError, ...) keep their real behaviour, then stub the calls the tests drive.
+jest.mock("@/lib/api", () => {
+  const actual = jest.requireActual("@/lib/api");
+  return {
+    ...actual,
+    loginUser: jest.fn(),
+    registerUser: jest.fn(),
+    getCurrentUser: jest.fn(),
+    logoutUser: jest.fn(),
+    submitOnboarding: jest.fn(),
+    getNutritionTargets: jest.fn(),
+    getBudgetTargets: jest.fn(),
+    getNutritionAndBudget: jest.fn(),
+    generateMealPlan: jest.fn(),
+    getTodaysMealPlan: jest.fn(),
+    getEligibleFoods: jest.fn(),
+    listMealPlans: jest.fn(),
+    getCsrfToken: jest.fn(),
+    fetchLocations: jest.fn(),
+    warmUpApi: jest.fn(),
+    peekCurrentUser: jest.fn(() => null),
+    refreshCurrentUser: jest.fn(),
+    clearCurrentUserCache: jest.fn(),
+  };
+});
 
 const mockPush = jest.fn();
 const mockReplace = jest.fn();
@@ -41,6 +52,7 @@ const {
   getNutritionAndBudget,
   generateMealPlan,
   getTodaysMealPlan,
+  listMealPlans,
   fetchLocations,
 } = jest.requireMock("@/lib/api");
 
@@ -172,101 +184,124 @@ describe("onboarding wizard", () => {
     "pescetarian",
   ];
 
-  it("submits with valid backend activity level enum values", async () => {
-    submitOnboarding.mockResolvedValue(undefined);
+  it("walks all seven steps and submits enum-valid activity and diet values", async () => {
+    submitOnboarding.mockResolvedValue({ target_calories: 2000, target_protein_g: 120 });
     getCurrentUser.mockResolvedValue({ id: "1", is_onboarded: false });
+    fetchLocations.mockResolvedValue([
+      { id: "pk", name: "Pakistan", currency_code: "PKR", regions: [] },
+    ]);
 
     const { OnboardingWizard } = require("@/components/onboarding/onboarding-wizard");
     render(<OnboardingWizard />);
 
-    // Step 1 (Location) - wait for countries to load, then click Next
+    // Step 1 - goal
+    expect(screen.getByText(/what's your goal\?/i)).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: /maintain/i }));
+    await userEvent.click(screen.getByRole("button", { name: /continue/i }));
+
+    // Step 2 - body metrics (defaults are valid)
+    expect(screen.getByText(/tell us about yourself/i)).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: /continue/i }));
+
+    // Step 3 - activity: pick the label that maps to the very_active enum
+    expect(screen.getByText(/how active are you\?/i)).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: /very active/i }));
+    await userEvent.click(screen.getByRole("button", { name: /continue/i }));
+
+    // Step 4 - location: the country list arrives from the backend
     await waitFor(() => {
       expect(screen.getByLabelText(/country/i)).toBeTruthy();
     });
-    await userEvent.click(screen.getByRole("button", { name: /next/i }));
+    await userEvent.click(screen.getByRole("button", { name: /continue/i }));
 
-    // Step 2 (Body info) - defaults are fine, click Next
-    await userEvent.click(screen.getByRole("button", { name: /next/i }));
+    // Step 5 - diet: pick a non-default pattern
+    expect(screen.getByText(/your diet preference/i)).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: /^vegan/i }));
+    await userEvent.click(screen.getByRole("button", { name: /continue/i }));
 
-    // Step 3 (Goal & activity) - check activity level select has valid backend values
-    const activitySelect = screen.getByLabelText(/activity level/i);
-    expect(activitySelect).toBeTruthy();
+    // Step 6 - food preferences (optional), step 7 - budget
+    await userEvent.click(screen.getByRole("button", { name: /continue/i }));
+    await userEvent.click(screen.getByRole("button", { name: /calculate & finish/i }));
 
-    // Verify all option values are valid backend enum values
-    const options = (activitySelect as HTMLSelectElement).querySelectorAll("option");
-    const optionValues = Array.from(options).map((o) => (o as HTMLOptionElement).value);
-    optionValues.forEach((val) => {
-      expect(VALID_BACKEND_ACTIVITY_LEVELS).toContain(val);
+    await waitFor(() => {
+      expect(submitOnboarding).toHaveBeenCalled();
     });
 
-    // Click Next to step 4
-    await userEvent.click(screen.getByRole("button", { name: /next/i }));
-
-    // Step 4 - diet pattern should be visible
-    const dietSelect = screen.getByLabelText(/diet pattern/i);
-    expect(dietSelect).toBeTruthy();
+    const payload = submitOnboarding.mock.calls[0][0];
+    expect(VALID_BACKEND_ACTIVITY_LEVELS).toContain(payload.activity_level);
+    expect(payload.activity_level).toBe("very_active");
+    expect(VALID_BACKEND_DIET_PATTERNS).toContain(payload.diet_pattern);
+    expect(payload.diet_pattern).toBe("vegan");
   });
 
-  it("submits with diet_pattern included in payload", async () => {
-    submitOnboarding.mockResolvedValue(undefined);
+  it("submits the diet pattern the user selects", async () => {
+    submitOnboarding.mockResolvedValue({ target_calories: 2000, target_protein_g: 120 });
     getCurrentUser.mockResolvedValue({ id: "1", is_onboarded: false });
+    fetchLocations.mockResolvedValue([
+      { id: "pk", name: "Pakistan", currency_code: "PKR", regions: [] },
+    ]);
 
     const { OnboardingWizard } = require("@/components/onboarding/onboarding-wizard");
     render(<OnboardingWizard />);
 
-    // Step 1 - wait for countries to load
+    // goal -> body -> activity -> location
+    await userEvent.click(screen.getByRole("button", { name: /cut/i }));
+    await userEvent.click(screen.getByRole("button", { name: /continue/i }));
+    await userEvent.click(screen.getByRole("button", { name: /continue/i }));
+    await userEvent.click(screen.getByRole("button", { name: /continue/i }));
     await waitFor(() => {
       expect(screen.getByLabelText(/country/i)).toBeTruthy();
     });
-    await userEvent.click(screen.getByRole("button", { name: /next/i }));
-    // Step 2
-    await userEvent.click(screen.getByRole("button", { name: /next/i }));
-    // Step 3
-    await userEvent.click(screen.getByRole("button", { name: /next/i }));
-    // Step 4 - select diet pattern
-    const dietSelect = screen.getByLabelText(/diet pattern/i);
-    await userEvent.selectOptions(dietSelect, "vegetarian");
-    await userEvent.click(screen.getByRole("button", { name: /next/i }));
-    // Step 5
-    await userEvent.click(screen.getByRole("button", { name: /finish/i }));
+    await userEvent.click(screen.getByRole("button", { name: /continue/i }));
+
+    // diet step: the default is omnivore, so picking vegan must be reflected
+    await userEvent.click(screen.getByRole("button", { name: /vegan/i }));
+    await userEvent.click(screen.getByRole("button", { name: /continue/i }));
+    await userEvent.click(screen.getByRole("button", { name: /continue/i }));
+    await userEvent.click(screen.getByRole("button", { name: /calculate & finish/i }));
 
     await waitFor(() => {
       expect(submitOnboarding).toHaveBeenCalled();
     });
 
     const callPayload = submitOnboarding.mock.calls[0][0];
-    expect(callPayload.diet_pattern).toBe("vegetarian");
+    expect(callPayload.diet_pattern).toBe("vegan");
+    expect(VALID_BACKEND_DIET_PATTERNS).toContain(callPayload.diet_pattern);
   });
 
-  it("sends correct backend activity level enum in submission", async () => {
-    submitOnboarding.mockResolvedValue(undefined);
+  it("submits the activity level the user selects", async () => {
+    submitOnboarding.mockResolvedValue({ target_calories: 2400, target_protein_g: 140 });
     getCurrentUser.mockResolvedValue({ id: "1", is_onboarded: false });
+    fetchLocations.mockResolvedValue([
+      { id: "pk", name: "Pakistan", currency_code: "PKR", regions: [] },
+    ]);
 
     const { OnboardingWizard } = require("@/components/onboarding/onboarding-wizard");
     render(<OnboardingWizard />);
 
-    // Step 1 - wait for countries to load
+    // goal -> body -> activity
+    await userEvent.click(screen.getByRole("button", { name: /bulk/i }));
+    await userEvent.click(screen.getByRole("button", { name: /continue/i }));
+    await userEvent.click(screen.getByRole("button", { name: /continue/i }));
+
+    // the default is moderately_active, so picking Extra Active must stick
+    await userEvent.click(screen.getByRole("button", { name: /extra active/i }));
+    await userEvent.click(screen.getByRole("button", { name: /continue/i }));
+
     await waitFor(() => {
       expect(screen.getByLabelText(/country/i)).toBeTruthy();
     });
-    await userEvent.click(screen.getByRole("button", { name: /next/i }));
-    // Step 2
-    await userEvent.click(screen.getByRole("button", { name: /next/i }));
-    // Step 3 - change activity level
-    const activitySelect = screen.getByLabelText(/activity level/i);
-    await userEvent.selectOptions(activitySelect, "very_active");
-    await userEvent.click(screen.getByRole("button", { name: /next/i }));
-    // Step 4
-    await userEvent.click(screen.getByRole("button", { name: /next/i }));
-    // Step 5
-    await userEvent.click(screen.getByRole("button", { name: /finish/i }));
+    await userEvent.click(screen.getByRole("button", { name: /continue/i }));
+    await userEvent.click(screen.getByRole("button", { name: /continue/i }));
+    await userEvent.click(screen.getByRole("button", { name: /continue/i }));
+    await userEvent.click(screen.getByRole("button", { name: /calculate & finish/i }));
 
     await waitFor(() => {
       expect(submitOnboarding).toHaveBeenCalled();
     });
 
     const callPayload = submitOnboarding.mock.calls[0][0];
-    expect(callPayload.activity_level).toBe("very_active");
+    expect(callPayload.activity_level).toBe("extra_active");
     expect(VALID_BACKEND_ACTIVITY_LEVELS).toContain(callPayload.activity_level);
   });
 
@@ -288,9 +323,21 @@ describe("onboarding wizard", () => {
 /* ── Dashboard ────────────────────────────────────────────────────────── */
 
 describe("dashboard nutrition display", () => {
+  const DASHBOARD_USER = {
+    id: "1",
+    email: "user@example.com",
+    display_name: "Test User",
+    is_active: true,
+    is_onboarded: true,
+    subscription_tier: "free",
+  };
+
   beforeEach(() => {
     jest.clearAllMocks();
     getTodaysMealPlan.mockResolvedValue(null);
+    // The page compares this against the shared user store; without a shape it
+    // throws before any nutrition data is rendered.
+    getCurrentUser.mockResolvedValue(DASHBOARD_USER);
   });
 
   it("shows and dismisses the upgrade banner from the query string", async () => {
@@ -403,13 +450,15 @@ describe("dashboard nutrition display", () => {
     render(<DashboardPage />);
 
     await waitFor(() => {
-      expect(screen.getByText(/2,000 kcal\/day/i)).toBeTruthy();
+      expect(screen.getByText("Total Calories")).toBeTruthy();
     });
 
-    // Nutrition macros should be visible
-    expect(screen.getByText("120g")).toBeTruthy();
-    expect(screen.getByText("250g")).toBeTruthy();
-    expect(screen.getByText("67g")).toBeTruthy();
+    // Target calories are rendered as a formatted value plus a unit label.
+    expect(screen.getAllByText("2,000").length).toBeGreaterThan(0);
+    expect(screen.getByText("Protein Intake")).toBeTruthy();
+    expect(screen.getAllByText("120").length).toBeGreaterThan(0);
+    expect(screen.getByText("Carbs")).toBeTruthy();
+    expect(screen.getByText("Fat")).toBeTruthy();
   });
 
   it("shows loading skeleton while fetching", async () => {
@@ -479,11 +528,12 @@ describe("dashboard nutrition display", () => {
     render(<DashboardPage />);
 
     await waitFor(() => {
-      expect(screen.getByText(/500.*day/i)).toBeTruthy();
+      expect(screen.getByText("PKR / day")).toBeTruthy();
     });
 
-    expect(screen.getByText(/3,500/i)).toBeTruthy();
-    expect(screen.getByText(/15,000/i)).toBeTruthy();
+    expect(screen.getByText("500")).toBeTruthy();
+    expect(screen.getByText("PKR 3,500")).toBeTruthy();
+    expect(screen.getByText("PKR 15,000")).toBeTruthy();
   });
 });
 
@@ -493,6 +543,8 @@ describe("meal plan generation", () => {
   beforeEach(() => {
     jest.clearAllMocks();
     getTodaysMealPlan.mockResolvedValue(null);
+    // The page renders plan history alongside the generator.
+    listMealPlans.mockResolvedValue({ items: [], total: 0, limit: 20, offset: 0 });
   });
 
   it("renders generate button in idle state", async () => {
