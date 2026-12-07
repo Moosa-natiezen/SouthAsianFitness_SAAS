@@ -38,7 +38,7 @@ describe("login API retry handling", () => {
     delete (globalThis as { fetch?: typeof fetch }).fetch;
   });
 
-  it("uses a 20-second request timeout", async () => {
+  it("uses the shared API timeout for requests", async () => {
     fetchMock.mockResolvedValue(
       createResponse(200, { user: { id: "1" }, csrf_token: "token" }),
     );
@@ -46,7 +46,8 @@ describe("login API retry handling", () => {
 
     await loginUser({ email: "user@example.com", password: "password123" });
 
-    expect(setTimeoutSpy).toHaveBeenCalledWith(expect.any(Function), 20_000);
+    // 65s: Render cold starts and Neon wake-ups routinely exceed the old 20s.
+    expect(setTimeoutSpy).toHaveBeenCalledWith(expect.any(Function), 65_000);
   });
 
   it(

@@ -42,7 +42,7 @@ export function PricingSection() {
             Simple pricing
           </p>
           <h2 className="mt-4 font-serif text-3xl font-bold text-stone-900 md:text-5xl">
-            Start free. Upgrade when you're ready.
+            Start free. Upgrade when you&apos;re ready.
           </h2>
           <p className="mx-auto mt-4 max-w-xl text-lg text-stone-500">
             No credit card required. No hidden fees. Upgrade to Pro when you want unlimited power.

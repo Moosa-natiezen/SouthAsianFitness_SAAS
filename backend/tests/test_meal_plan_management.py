@@ -309,7 +309,9 @@ def test_delete_plan_user_isolation():
         f"/api/meal-plans/{plan_id}",
         headers={"X-CSRF-Token": csrf1},
     )
-    assert resp.status_code == 404
+    # 403 is the documented cross-tenant response (delete_meal_plan logs the
+    # attempt and refuses before touching the row).
+    assert resp.status_code == 403
 
     # Verify user2's plan still exists
     db = db_session.SessionLocal()

@@ -23,8 +23,8 @@ export function getUserState(): AuthUser | null {
 export function setUserState(user: AuthUser | null): void {
   // Skip update if nothing changed (avoids re-render storms)
   if (
-    currentUser !== null &&
-    user !== null &&
+    currentUser != null &&
+    user != null &&
     currentUser.id === user.id &&
     currentUser.subscription_tier === user.subscription_tier &&
     currentUser.is_onboarded === user.is_onboarded &&

@@ -164,7 +164,10 @@ export default function DashboardPage() {
 
       {/* Error */}
       {state.status === "error" && (
-        <div className="glass rounded-2xl p-5 text-sm text-stone-500 dark:text-zinc-500">
+        <div
+          role="alert"
+          className="glass rounded-2xl p-5 text-sm text-stone-500 dark:text-zinc-500"
+        >
           {state.message}
         </div>
       )}
